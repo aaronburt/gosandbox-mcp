@@ -12,23 +12,23 @@ import (
 
 const firewallChain = "SANDBOX"
 
-func blockInternet(uid int) error {
+func blockInternet(uid int, everyUser bool) error {
 	resolvConf, err := os.ReadFile("/etc/resolv.conf")
 	if err != nil {
 		return err
 	}
 	servers := nameservers(string(resolvConf))
 
-	if err := applyRules("iptables", uid, servers, false); err != nil {
+	if err := applyRules("iptables", uid, everyUser, servers, false); err != nil {
 		return err
 	}
 	if _, err := os.Stat("/proc/net/if_inet6"); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	return applyRules("ip6tables", uid, servers, true)
+	return applyRules("ip6tables", uid, everyUser, servers, true)
 }
 
-func applyRules(tool string, uid int, servers []string, ipv6 bool) error {
+func applyRules(tool string, uid int, everyUser bool, servers []string, ipv6 bool) error {
 	do := func(args ...string) error {
 		out, err := exec.Command(tool, append([]string{"-w"}, args...)...).CombinedOutput()
 		if err != nil {
@@ -40,6 +40,11 @@ func applyRules(tool string, uid int, servers []string, ipv6 bool) error {
 	_ = do("-N", firewallChain)
 	if err := do("-F", firewallChain); err != nil {
 		return err
+	}
+	if everyUser {
+		if err := do("-A", firewallChain, "-m", "conntrack", "--ctstate", "ESTABLISHED", "-j", "ACCEPT"); err != nil {
+			return err
+		}
 	}
 	for _, s := range servers {
 		if strings.Contains(s, ":") != ipv6 {
@@ -57,6 +62,9 @@ func applyRules(tool string, uid int, servers []string, ipv6 bool) error {
 	}
 
 	jump := []string{"OUTPUT", "-m", "owner", "--uid-owner", strconv.Itoa(uid), "-j", firewallChain}
+	if everyUser {
+		jump = []string{"OUTPUT", "-j", firewallChain}
+	}
 	if do(append([]string{"-C"}, jump...)...) == nil {
 		return nil
 	}

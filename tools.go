@@ -73,9 +73,13 @@ func newServer(sb *sandbox) *mcp.Server {
 	if sb.internet {
 		network = "Internet access is on."
 	}
+	access := "Only " + sb.dir + " is writable, and /tmp points into it."
+	if sb.sudo {
+		access = "sudo works without a password."
+	}
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "run_command",
-		Description: "Run a bash command in the sandbox. Commands start in " + sb.dir + ". " + network +
+		Description: "Run a bash command in the sandbox. Commands start in " + sb.dir + ". " + access + " " + network +
 			" For a long job, run it in the background: nohup CMD > job.log 2>&1 &",
 	}, sb.runCommand)
 	mcp.AddTool(server, &mcp.Tool{

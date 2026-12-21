@@ -21,7 +21,13 @@ jobs:
       - name: Attack the built container
         run: |
           export API_KEYS=$(openssl rand -hex 32)
-          docker compose up -d --build
-          sleep 5
-          SANDBOX_URL=http://127.0.0.1:8080/mcp SANDBOX_KEY=$API_KEYS go test -count=1 -run TestContainer -v . \
-            || { docker compose logs; exit 1; }
+          export SANDBOX_URL=http://127.0.0.1:8080/mcp SANDBOX_KEY=$API_KEYS
+          attack() {
+            docker compose up -d --build
+            sleep 5
+            go test -count=1 -run TestContainer -v . || { docker compose logs; exit 1; }
+            docker compose down --volumes
+          }
+          attack
+          (export SECURE_MODE=false SANDBOX_SUDO=1; attack)
+          (export SECURE_MODE=false SANDBOX_SUDO=1 ALLOW_INTERNET=true SANDBOX_ALLOWS_INTERNET=1; attack)

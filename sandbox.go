@@ -21,6 +21,7 @@ type sandbox struct {
 	dir      string
 	uid      int
 	internet bool
+	sudo     bool
 }
 
 func (s *sandbox) path(p string) string {
@@ -35,10 +36,12 @@ func (s *sandbox) exec(ctx context.Context, cwd string, argv []string, stdin io.
 	args = append(args, argv...)
 	if s.uid != 0 {
 		id := strconv.Itoa(s.uid)
-		args = append([]string{
-			"setpriv", "--reuid", id, "--regid", id, "--clear-groups", "--no-new-privs", "--",
-			"prlimit", "--nproc=" + strconv.Itoa(maxProcesses), "--",
-		}, args...)
+		drop := []string{"setpriv", "--reuid", id, "--regid", id, "--clear-groups"}
+		if !s.sudo {
+			drop = append(drop, "--no-new-privs")
+		}
+		drop = append(drop, "--", "prlimit", "--nproc="+strconv.Itoa(maxProcesses), "--")
+		args = append(drop, args...)
 	}
 
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)

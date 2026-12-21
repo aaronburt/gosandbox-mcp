@@ -1,0 +1,15 @@
+services:
+  secure-true:
+    read_only: true
+    ipc: none
+    cap_drop: [ALL]
+    cap_add:
+      - SETUID
+      - SETGID
+      - CHOWN
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+  secure-false:
+    cap_add:
+      - NET_ADMIN
