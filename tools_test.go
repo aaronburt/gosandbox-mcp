@@ -222,13 +222,18 @@ func TestRequestsAreChecked(t *testing.T) {
 func TestConfig(t *testing.T) {
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	c, err := loadConfig(env(map[string]string{"API_KEYS": testKey + ", " + testKey}))
-	if err != nil || len(c.keys) != 2 || c.allowInternet || c.addr != ":8080" {
+	if err != nil || len(c.keys) != 2 || c.allowInternet || !c.secure || c.addr != ":8080" {
 		t.Fatalf("defaults: %+v %v", c, err)
+	}
+	c, err = loadConfig(env(map[string]string{"API_KEYS": testKey, "SECURE_MODE": "FALSE"}))
+	if err != nil || c.secure {
+		t.Fatalf("SECURE_MODE=FALSE: %+v %v", c, err)
 	}
 	for _, bad := range []map[string]string{
 		{},
 		{"API_KEYS": "short"},
 		{"API_KEYS": testKey, "ALLOW_INTERNET": "maybe"},
+		{"API_KEYS": testKey, "SECURE_MODE": "maybe"},
 	} {
 		if _, err := loadConfig(env(bad)); err == nil {
 			t.Errorf("accepted %v", bad)

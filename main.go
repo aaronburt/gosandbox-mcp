@@ -18,6 +18,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -29,11 +30,12 @@ const (
 type config struct {
 	keys          []string
 	allowInternet bool
+	secure        bool
 	addr          string
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
-	c := config{addr: ":8080"}
+	c := config{secure: true, addr: ":8080"}
 	for _, k := range strings.Split(getenv("API_KEYS"), ",") {
 		if k = strings.TrimSpace(k); k == "" {
 			continue
@@ -46,12 +48,14 @@ func loadConfig(getenv func(string) string) (config, error) {
 	if len(c.keys) == 0 {
 		return c, errors.New("API_KEYS is empty: set at least one bearer key")
 	}
-	if v := getenv("ALLOW_INTERNET"); v != "" {
-		allow, err := strconv.ParseBool(v)
-		if err != nil {
-			return c, fmt.Errorf("ALLOW_INTERNET must be true or false, not %q", v)
+	for name, field := range map[string]*bool{"ALLOW_INTERNET": &c.allowInternet, "SECURE_MODE": &c.secure} {
+		if v := getenv(name); v != "" {
+			b, err := strconv.ParseBool(v)
+			if err != nil {
+				return c, fmt.Errorf("%s must be true or false, not %q", name, v)
+			}
+			*field = b
 		}
-		c.allowInternet = allow
 	}
 	if port := getenv("PORT"); port != "" {
 		c.addr = ":" + port
@@ -117,15 +121,28 @@ func setup() error {
 	if err != nil {
 		return err
 	}
-	if err := os.Chown(workspaceDir, uid, uid); err != nil {
-		return fmt.Errorf("give the workspace to the sandbox user: %w", err)
+	if err := prepareWorkspace(workspaceDir, uid); err != nil {
+		return fmt.Errorf("prepare the workspace for the sandbox user: %w", err)
+	}
+	if cfg.secure {
+		if err := closeSharedMounts(); err != nil {
+			return fmt.Errorf("close the shared memory folders: %w", err)
+		}
+		warnIfRootIsWritable()
+	} else if err := allowSudo(); err != nil {
+		return fmt.Errorf("give the sandbox user sudo: %w", err)
 	}
 	if !cfg.allowInternet {
-		if err := blockInternet(uid); err != nil {
+		if err := blockInternet(uid, !cfg.secure); err != nil {
 			return fmt.Errorf("block internet access (the container needs NET_ADMIN, or set ALLOW_INTERNET=true): %w", err)
 		}
 	}
-	if err := dropPrivileges(); err != nil {
+	if !cfg.secure && !cfg.allowInternet {
+		if err := dropFromBoundingSet(unix.CAP_NET_ADMIN, unix.CAP_NET_RAW); err != nil {
+			return fmt.Errorf("keep sudo from reopening internet access: %w", err)
+		}
+	}
+	if err := dropPrivileges(cfg.secure); err != nil {
 		return err
 	}
 	tini, err := exec.LookPath("tini")
@@ -148,14 +165,17 @@ func serve() error {
 	if err != nil {
 		return err
 	}
-	sb := &sandbox{dir: workspaceDir, uid: uid, internet: cfg.allowInternet}
+	if err := dropPrivileges(cfg.secure); err != nil {
+		return err
+	}
+	sb := &sandbox{dir: workspaceDir, uid: uid, internet: cfg.allowInternet, sudo: !cfg.secure}
 	srv := &http.Server{
 		Addr:              cfg.addr,
 		Handler:           newHandler(cfg.keys, sb),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	log.Printf("listening on %s, internet access for commands: %t", cfg.addr, cfg.allowInternet)
+	log.Printf("listening on %s, secure mode: %t, internet access for commands: %t", cfg.addr, cfg.secure, cfg.allowInternet)
 	return srv.ListenAndServe()
 }
 

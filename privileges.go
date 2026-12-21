@@ -13,9 +13,20 @@ import (
 
 const keptCapabilities = 1<<unix.CAP_SETUID | 1<<unix.CAP_SETGID
 
-func dropPrivileges() error {
-	if _, _, errno := syscall.AllThreadsSyscall(syscall.SYS_PRCTL, unix.PR_SET_NO_NEW_PRIVS, 1, 0); errno != 0 {
-		return fmt.Errorf("set no-new-privileges: %w", errno)
+func dropFromBoundingSet(capabilities ...uintptr) error {
+	for _, c := range capabilities {
+		if _, _, errno := syscall.AllThreadsSyscall(syscall.SYS_PRCTL, unix.PR_CAPBSET_DROP, c, 0); errno != 0 {
+			return fmt.Errorf("drop capability %d (the container needs SETPCAP): %w", c, errno)
+		}
+	}
+	return nil
+}
+
+func dropPrivileges(noNewPrivileges bool) error {
+	if noNewPrivileges {
+		if _, _, errno := syscall.AllThreadsSyscall(syscall.SYS_PRCTL, unix.PR_SET_NO_NEW_PRIVS, 1, 0); errno != 0 {
+			return fmt.Errorf("set no-new-privileges: %w", errno)
+		}
 	}
 	header := unix.CapUserHeader{Version: unix.LINUX_CAPABILITY_VERSION_3}
 	data := [2]unix.CapUserData{{Effective: keptCapabilities, Permitted: keptCapabilities}}
