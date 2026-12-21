@@ -14,13 +14,12 @@ import (
 
 const (
 	maxProcesses = 512
-	outputLimit  = 100 << 10 // per stream
+	outputLimit  = 100 << 10
 )
 
-// sandbox starts every process that acts for an agent.
 type sandbox struct {
-	dir      string // the workspace
-	uid      int    // user to run as; 0 keeps the current user (unit tests)
+	dir      string
+	uid      int
 	internet bool
 }
 
@@ -31,8 +30,6 @@ func (s *sandbox) path(p string) string {
 	return filepath.Join(s.dir, p)
 }
 
-// exec runs argv in cwd as the sandbox user and returns its exit code. When ctx
-// ends, the whole process group is killed.
 func (s *sandbox) exec(ctx context.Context, cwd string, argv []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	args := []string{"env", "-C", s.path(cwd)}
 	args = append(args, argv...)
@@ -45,7 +42,6 @@ func (s *sandbox) exec(ctx context.Context, cwd string, argv []string, stdin io.
 	}
 
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	// A clean environment: the server's own holds the keys.
 	cmd.Env = []string{
 		"PATH=" + s.dir + "/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"HOME=" + s.dir,
@@ -54,7 +50,6 @@ func (s *sandbox) exec(ctx context.Context, cwd string, argv []string, stdin io.
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
-	// A background job can hold the output pipes open after the command ends.
 	cmd.WaitDelay = time.Second
 
 	err := cmd.Run()
@@ -72,7 +67,6 @@ func (s *sandbox) exec(ctx context.Context, cwd string, argv []string, stdin io.
 	return status.ExitStatus(), nil
 }
 
-// capped keeps the start and the end of what is written to it.
 type capped struct {
 	limit      int
 	head, tail []byte

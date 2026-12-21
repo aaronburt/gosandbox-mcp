@@ -12,9 +12,6 @@ import (
 
 const firewallChain = "SANDBOX"
 
-// blockInternet stops the sandbox user from sending traffic anywhere but
-// localhost. Replies from the server itself are not affected, because the
-// server runs as a different user.
 func blockInternet(uid int) error {
 	resolvConf, err := os.ReadFile("/etc/resolv.conf")
 	if err != nil {
@@ -25,7 +22,6 @@ func blockInternet(uid int) error {
 	if err := applyRules("iptables", uid, servers, false); err != nil {
 		return err
 	}
-	// Without this file the kernel has no IPv6, so there is nothing to block.
 	if _, err := os.Stat("/proc/net/if_inet6"); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -41,12 +37,10 @@ func applyRules(tool string, uid int, servers []string, ipv6 bool) error {
 		return nil
 	}
 
-	_ = do("-N", firewallChain) // fails if the chain is left over from before
+	_ = do("-N", firewallChain)
 	if err := do("-F", firewallChain); err != nil {
 		return err
 	}
-	// Name servers first: Docker's sits on localhost and forwards lookups to
-	// the outside, which would let a command send data out.
 	for _, s := range servers {
 		if strings.Contains(s, ":") != ipv6 {
 			continue
@@ -73,7 +67,7 @@ func nameservers(resolvConf string) []string {
 	var out []string
 	for _, line := range strings.Split(resolvConf, "\n") {
 		if f := strings.Fields(line); len(f) >= 2 && f[0] == "nameserver" {
-			address, _, _ := strings.Cut(f[1], "%") // drop an IPv6 zone
+			address, _, _ := strings.Cut(f[1], "%")
 			out = append(out, address)
 		}
 	}

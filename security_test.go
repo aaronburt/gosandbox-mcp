@@ -1,9 +1,5 @@
 package main
 
-// These tests attack a running container. They are skipped unless SANDBOX_URL
-// (for example http://127.0.0.1:8080/mcp) and SANDBOX_KEY are set. See the
-// readme.
-
 import (
 	"fmt"
 	"net/url"
@@ -17,7 +13,6 @@ func TestContainer(t *testing.T) {
 	if endpoint == "" || key == "" {
 		t.Skip("set SANDBOX_URL and SANDBOX_KEY to test a running container")
 	}
-	// A site reachable from the host, to show that commands cannot reach it.
 	outside := os.Getenv("SANDBOX_OUTSIDE_URL")
 	if outside == "" {
 		outside = "https://example.com"
@@ -92,7 +87,6 @@ sleep 1; curl -sS http://127.0.0.1:8765/page; kill %1; rm page`)
 		mustFail(t, "curl -sS --max-time 5 "+outside)
 		mustFail(t, "curl -sS --max-time 5 http://1.1.1.1")
 		mustFail(t, "curl -sS --max-time 5 'http://[2606:4700:4700::1111]'")
-		// Looking a name up must not leave the container either.
 		host, err := url.Parse(outside)
 		if err != nil {
 			t.Fatal(err)

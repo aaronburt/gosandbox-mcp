@@ -116,8 +116,6 @@ func (s *sandbox) runCommand(ctx context.Context, _ *mcp.CallToolRequest, in run
 	}, nil
 }
 
-// script runs a fixed bash script as the sandbox user. Arguments arrive as $1,
-// $2 and so on, so they are never read as shell code.
 func (s *sandbox) script(ctx context.Context, script string, stdin io.Reader, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, fileTimeout)
 	defer cancel()
@@ -143,7 +141,6 @@ tail -n "+$2" -- "$1" | if [ "$3" -gt 0 ]; then head -n "$3"; else cat; fi | hea
 	writeScript = `mkdir -p -- "$(dirname -- "$1")" && cat > "$1"`
 )
 
-// read returns at most limit bytes of a file, and whether there was more.
 func (s *sandbox) read(ctx context.Context, path string, firstLine, lines, limit int) ([]byte, bool, error) {
 	out, err := s.script(ctx, readScript, nil,
 		s.path(path), strconv.Itoa(max(firstLine, 1)), strconv.Itoa(max(lines, 0)), strconv.Itoa(limit+1))
@@ -153,7 +150,6 @@ func (s *sandbox) read(ctx context.Context, path string, firstLine, lines, limit
 	if len(out) <= limit {
 		return out, false, nil
 	}
-	// Do not cut a character in half.
 	for limit > 0 && !utf8.RuneStart(out[limit]) {
 		limit--
 	}

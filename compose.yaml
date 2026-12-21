@@ -2,7 +2,7 @@ services:
   sandbox:
     build: .
     ports:
-      - "127.0.0.1:8080:8080" # this computer only
+      - "127.0.0.1:8080:8080"
     environment:
       API_KEYS: ${API_KEYS:?set API_KEYS, for example with openssl rand -hex 32}
       ALLOW_INTERNET: ${ALLOW_INTERNET:-false}
@@ -10,11 +10,11 @@ services:
       - workspace:/workspace
     cap_drop: [ALL]
     cap_add:
-      - SETUID # run commands as the sandbox user
+      - SETUID
       - SETGID
-      - CHOWN # hand the workspace to that user
-      - KILL # stop commands that time out
-      - NET_ADMIN # block internet access
+      - CHOWN
+      - KILL
+      - NET_ADMIN
     security_opt:
       - no-new-privileges:true
     mem_limit: 2g

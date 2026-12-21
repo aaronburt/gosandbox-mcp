@@ -24,7 +24,6 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-// connect returns an MCP client session against endpoint.
 func connect(t *testing.T, endpoint, key, protocolVersion string) *mcp.ClientSession {
 	t.Helper()
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
@@ -40,7 +39,6 @@ func connect(t *testing.T, endpoint, key, protocolVersion string) *mcp.ClientSes
 	return session
 }
 
-// call runs a tool and returns its structured result, or its error text.
 func call(t *testing.T, s *mcp.ClientSession, tool string, args map[string]any) (map[string]any, string) {
 	t.Helper()
 	res, err := s.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: args})
@@ -53,7 +51,6 @@ func call(t *testing.T, s *mcp.ClientSession, tool string, args map[string]any) 
 	return res.StructuredContent.(map[string]any), ""
 }
 
-// newTestServer serves a temporary workspace as the current user.
 func newTestServer(t *testing.T) (endpoint, dir string) {
 	t.Helper()
 	dir = t.TempDir()

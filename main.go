@@ -1,5 +1,3 @@
-// Command gosandbox-mcp is an MCP server that gives AI agents a sandbox:
-// the container it runs in.
 package main
 
 import (
@@ -59,7 +57,6 @@ func loadConfig(getenv func(string) string) (config, error) {
 	return c, nil
 }
 
-// newHandler serves MCP on /mcp to requests that carry one of the keys.
 func newHandler(keys []string, sb *sandbox) http.Handler {
 	server := newServer(sb)
 	var h http.Handler = mcp.NewStreamableHTTPHandler(
@@ -73,8 +70,6 @@ func newHandler(keys []string, sb *sandbox) http.Handler {
 	return mux
 }
 
-// rejectBrowsers refuses any request with an Origin header. Browsers send one
-// and agents do not, so this stops web pages from reaching a local server.
 func rejectBrowsers(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") != "" {
@@ -99,7 +94,6 @@ func keyVerifier(keys []string) auth.TokenVerifier {
 		if match != 1 {
 			return nil, auth.ErrInvalidToken
 		}
-		// Fixed keys do not expire, but the SDK requires an expiry.
 		return &auth.TokenInfo{Expiration: time.Now().Add(time.Hour)}, nil
 	}
 }
@@ -121,7 +115,6 @@ func run() error {
 		return fmt.Errorf("give the workspace to the sandbox user: %w", err)
 	}
 	if !cfg.allowInternet {
-		// Fail closed: never serve with internet open when it should be off.
 		if err := blockInternet(uid); err != nil {
 			return fmt.Errorf("block internet access (the container needs NET_ADMIN, or set ALLOW_INTERNET=true): %w", err)
 		}
