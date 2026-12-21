@@ -14,4 +14,4 @@ RUN useradd --uid 42000 --user-group --no-create-home --home-dir /workspace --sh
     && mkdir /workspace
 COPY --from=build /gosandbox-mcp /usr/local/bin/gosandbox-mcp
 EXPOSE 8080
-ENTRYPOINT ["tini", "--", "gosandbox-mcp"]
+ENTRYPOINT ["gosandbox-mcp"]

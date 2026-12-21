@@ -9,9 +9,11 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/user"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -98,16 +100,20 @@ func keyVerifier(keys []string) auth.TokenVerifier {
 	}
 }
 
-func run() error {
+func sandboxUID() (int, error) {
+	u, err := user.Lookup(sandboxUser)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(u.Uid)
+}
+
+func setup() error {
 	cfg, err := loadConfig(os.Getenv)
 	if err != nil {
 		return err
 	}
-	u, err := user.Lookup(sandboxUser)
-	if err != nil {
-		return err
-	}
-	uid, err := strconv.Atoi(u.Uid)
+	uid, err := sandboxUID()
 	if err != nil {
 		return err
 	}
@@ -119,7 +125,29 @@ func run() error {
 			return fmt.Errorf("block internet access (the container needs NET_ADMIN, or set ALLOW_INTERNET=true): %w", err)
 		}
 	}
+	if err := dropPrivileges(); err != nil {
+		return err
+	}
+	tini, err := exec.LookPath("tini")
+	if err != nil {
+		return err
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return syscall.Exec(tini, []string{"tini", "--", self, "serve"}, os.Environ())
+}
 
+func serve() error {
+	cfg, err := loadConfig(os.Getenv)
+	if err != nil {
+		return err
+	}
+	uid, err := sandboxUID()
+	if err != nil {
+		return err
+	}
 	sb := &sandbox{dir: workspaceDir, uid: uid, internet: cfg.allowInternet}
 	srv := &http.Server{
 		Addr:              cfg.addr,
@@ -132,7 +160,11 @@ func run() error {
 }
 
 func main() {
-	if err := run(); err != nil {
+	start := setup
+	if len(os.Args) > 1 && os.Args[1] == "serve" {
+		start = serve
+	}
+	if err := start(); err != nil {
 		log.Fatal(err)
 	}
 }

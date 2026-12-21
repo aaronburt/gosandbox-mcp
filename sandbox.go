@@ -49,7 +49,7 @@ func (s *sandbox) exec(ctx context.Context, cwd string, argv []string, stdin io.
 	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.Cancel = func() error { return killGroup(cmd.Process.Pid, s.uid) }
 	cmd.WaitDelay = time.Second
 
 	err := cmd.Run()

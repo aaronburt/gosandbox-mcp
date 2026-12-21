@@ -13,7 +13,6 @@ services:
       - SETUID
       - SETGID
       - CHOWN
-      - KILL
       - NET_ADMIN
     security_opt:
       - no-new-privileges:true
