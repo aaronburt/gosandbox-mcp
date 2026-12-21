@@ -1,0 +1,27 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Attack the built container
+        run: |
+          export API_KEYS=$(openssl rand -hex 32)
+          docker compose up -d --build
+          sleep 5
+          SANDBOX_URL=http://127.0.0.1:8080/mcp SANDBOX_KEY=$API_KEYS go test -count=1 -run TestContainer -v . \
+            || { docker compose logs; exit 1; }
