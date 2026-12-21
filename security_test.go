@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestContainer(t *testing.T) {
@@ -102,9 +106,31 @@ sleep 1; curl -sS http://127.0.0.1:8765/page; kill %1; rm page`)
 		mustFail(t, "pgrep -u sandbox -fx 'sleep 30'")
 	})
 
+	t.Run("a dropped request stops the command", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_, err := s.CallTool(ctx, &mcp.CallToolParams{Name: "run_command", Arguments: map[string]any{"command": "sleep 40"}})
+		if err == nil {
+			t.Fatal("expected the call to be cancelled")
+		}
+		time.Sleep(time.Second)
+		mustFail(t, "pgrep -u sandbox -fx 'sleep 40'")
+	})
+
+	t.Run("the server keeps only what it needs to switch users", func(t *testing.T) {
+		_, got := run(t, `for p in 1 $(pgrep -x gosandbox-mcp); do cat /proc/$p/task/*/status; done |
+grep -E '^(CapInh|CapPrm|CapEff|CapAmb|NoNewPrivs):' | sort -u`)
+		want := "CapAmb:\t0000000000000000\nCapEff:\t00000000000000c0\nCapInh:\t0000000000000000\nCapPrm:\t00000000000000c0\nNoNewPrivs:\t1\n"
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	})
+
 	t.Run("a fork bomb is contained", func(t *testing.T) {
-		run(t, `b() { b | b & }; b; sleep 5`)
-		run(t, "pkill -9 -u sandbox bash || true")
+		out, msg := call(t, s, "run_command", map[string]any{"command": `b() { b | b & }; b; sleep 30`, "timeout_seconds": 3})
+		if msg != "" || out["timed_out"] != true {
+			t.Errorf("%v %s", out["exit_code"], msg)
+		}
 		if code, got := run(t, "echo still here"); code != "0" || got != "still here\n" {
 			t.Errorf("exit %s: %q", code, got)
 		}

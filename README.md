@@ -47,9 +47,10 @@ Files live in `/workspace`, which is kept on a volume. Every key shares it.
 
 ## Hosting elsewhere
 
-The container needs to start as root with the `SETUID`, `SETGID`, `CHOWN`,
-`KILL` and `NET_ADMIN` capabilities, and a persistent disk at `/workspace`.
-Put HTTPS in front of it. If your host will not grant `NET_ADMIN`, the server
+The container needs to start as root with the `SETUID`, `SETGID`, `CHOWN` and
+`NET_ADMIN` capabilities, and a persistent disk at `/workspace`. `CHOWN` and
+`NET_ADMIN` are only used at startup: the server drops them before it accepts a
+request. Put HTTPS in front of it. If your host will not grant `NET_ADMIN`, the server
 only starts with `ALLOW_INTERNET=true`.
 
 ## Limits
